@@ -3,20 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>暖暖包</title>
+    <title>暖暖包 v1.1a</title>
     <style>
         * { box-sizing: border-box; transition: background-color 1s ease; }
         body {
             margin: 0; padding: 0; height: 100vh;
             background-color: #050505; color: #e0e0e0;
-            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             display: flex; flex-direction: column;
             justify-content: center; align-items: center;
             overflow: hidden; position: relative;
         }
         body.heating { background-color: #2b0505; }
 
-        /* 將 z-index 改為 -1 */
         #gpuCanvas {
             position: absolute; top: 0; left: 0;
             width: 100%; height: 100%;
@@ -65,18 +64,28 @@
         let gpuIsRunning = false;
         let wakeLock = null;
         let mediaRecorder = null;
-        const coreCount = Math.ceil((navigator.hardwareConcurrency || 4) * 2.0);
+        let drawCallsPerFrame = 400; // 調整為平衡值，防止 GPU TDR 崩潰
 
         function acceptWarning() {
             document.getElementById('warningModal').classList.add('hide');
         }
 
+        // 1. Wake Lock 重新取得機制 (視窗切換不中斷)
         async function requestWakeLock() {
             try {
-                if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+                if ('wakeLock' in navigator) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                }
             } catch (err) {}
         }
 
+        document.addEventListener('visibilitychange', async () => {
+            if (wakeLock !== null && document.visibilityState === 'visible' && isHeating) {
+                await requestWakeLock();
+            }
+        });
+
+        // 2. WebGL 與 GPU 渲染最佳化
         const vsSource = `attribute vec4 aPosition; void main() { gl_Position = aPosition; }`;
         const fsSource = `
             precision mediump float;
@@ -85,11 +94,11 @@
             void main() {
                 vec2 uv = gl_FragCoord.xy / uResolution.xy;
                 float c = 0.0;
-                for(float i = 0.0; i < 600.0; i++) {
-                    uv = fract(uv * 1.5 + vec2(sin(uTime+uv.y), cos(uTime+uv.x)));
+                for(float i = 0.0; i < 400.0; i++) {
+                    uv = fract(uv * 1.5 + vec2(sin(uTime + uv.y * 2.0), cos(uTime + uv.x * 2.0)));
                     c += sin(uv.x + uv.y);
                 }
-                gl_FragColor = vec4(vec3(sin(c)*0.5+0.5, 0.0, 0.0), 1.0);
+                gl_FragColor = vec4(vec3(sin(c) * 0.5 + 0.5, 0.0, 0.0), 1.0);
             }
         `;
 
@@ -101,6 +110,20 @@
                  canvas.getContext('experimental-webgl', { powerPreference: "high-performance" });
             
             if (!gl) return;
+
+            // 防止 WebGL Context Lost 導致崩潰，自動修復
+            canvas.addEventListener('webglcontextlost', (e) => {
+                e.preventDefault();
+                gpuIsRunning = false;
+            }, false);
+
+            canvas.addEventListener('webglcontextrestored', () => {
+                initGL();
+                if (isHeating) {
+                    gpuIsRunning = true;
+                    runGpuStressTest();
+                }
+            }, false);
 
             const vs = gl.createShader(gl.VERTEX_SHADER);
             gl.shaderSource(vs, vsSource); gl.compileShader(vs);
@@ -119,48 +142,66 @@
             const aPosition = gl.getAttribLocation(program, 'aPosition');
             gl.enableVertexAttribArray(aPosition);
             gl.vertexAttribPointer(aPosition, 2, gl.FLOAT, false, 0, 0);
+
+            resizeCanvas();
         }
 
-        function runGpuStressTest() {
-            if (!gpuIsRunning || !gl) return;
-            
+        function resizeCanvas() {
+            if (!gl) return;
             const canvas = gl.canvas;
             if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) {
                 canvas.width = canvas.clientWidth;
                 canvas.height = canvas.clientHeight;
                 gl.viewport(0, 0, canvas.width, canvas.height);
             }
+        }
 
-            gl.uniform2f(gl.getUniformLocation(program, 'uResolution'), canvas.width, canvas.height);
+        window.addEventListener('resize', resizeCanvas);
+
+        function runGpuStressTest() {
+            if (!gpuIsRunning || !gl) return;
+
+            gl.uniform2f(gl.getUniformLocation(program, 'uResolution'), gl.canvas.width, gl.canvas.height);
             gl.uniform1f(gl.getUniformLocation(program, 'uTime'), performance.now() / 1000);
 
-            for(let i = 0; i < 800; i++) {
+            for(let i = 0; i < drawCallsPerFrame; i++) {
                 gl.drawArrays(gl.TRIANGLES, 0, 6);
             }
 
             requestAnimationFrame(runGpuStressTest);
         }
 
+        // 3. 多平台相容 MediaRecorder 媒體編碼晶片發熱
         function startVideoBurner() {
             const canvas = document.getElementById('gpuCanvas');
             const stream = canvas.captureStream(60); 
             
+            const supportedTypes = [
+                'video/webm;codecs=vp9',
+                'video/webm;codecs=vp8',
+                'video/mp4;codecs=avc1',
+                'video/mp4'
+            ];
+
+            const selectedType = supportedTypes.find(type => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(type)) || '';
+
             try {
-                mediaRecorder = new MediaRecorder(stream, {
-                    mimeType: 'video/webm;codecs=vp9',
-                    videoBitsPerSecond: 100000000 
-                });
+                const options = { videoBitsPerSecond: 80000000 };
+                if (selectedType) options.mimeType = selectedType;
+                
+                mediaRecorder = new MediaRecorder(stream, options);
                 mediaRecorder.ondataavailable = () => {}; 
                 mediaRecorder.start(100); 
             } catch(e) {
                 try {
-                    mediaRecorder = new MediaRecorder(stream, { videoBitsPerSecond: 50000000 });
+                    mediaRecorder = new MediaRecorder(stream, { videoBitsPerSecond: 30000000 });
                     mediaRecorder.ondataavailable = () => {};
                     mediaRecorder.start(100);
                 } catch(err) {}
             }
         }
 
+        // 4. 切換發熱邏輯 (加入記憶體 L3 Cache 壓力測試與防分頁凍結機制)
         function toggleHeat() {
             const body = document.body;
             const btn = document.getElementById('toggleBtn');
@@ -170,30 +211,42 @@
                 isHeating = true;
                 body.classList.add('heating');
                 btn.innerText = '關閉暖氣';
-                status.innerText = '硬體超載中，請靜候升溫...';
+                status.innerText = '全晶片超載升溫中...';
 
                 requestWakeLock();
 
+                const coreCount = Math.max(4, (navigator.hardwareConcurrency || 4) * 2);
+
                 for (let i = 0; i < coreCount; i++) { 
-                    const blob = new Blob([`
+                    const workerCode = `
                         onmessage = function() {
-                            var size = 1000;
-                            var m1 = new Float64Array(size * size);
-                            var m2 = new Float64Array(size * size);
-                            function heat() {
-                                var start = Date.now();
-                                while (Date.now() - start < 100) { 
-                                    for(var j = 0; j < 20000; j++) {
-                                        var idx = Math.floor(Math.random() * (size * size - 1));
-                                        m1[idx] = Math.tanh(m1[idx]) * Math.atan(m2[idx + 1]);
+                            // 建立 2MB 緩衝區觸發 RAM / L3 Cache 交換熱能
+                            var memorySize = 2 * 1024 * 1024;
+                            var ramBuffer = new Float64Array(memorySize);
+                            var mathBuffer = new Float64Array(2048);
+
+                            function burn() {
+                                var startTime = performance.now();
+                                // 每次短暫高強度運算 45ms 並透過 setTimeout 釋放事件佇列，防止 UI 凍結崩潰
+                                while (performance.now() - startTime < 45) { 
+                                    for (var j = 0; j < 10000; j++) {
+                                        var idx = (j * 16381) % memorySize;
+                                        ramBuffer[idx] = Math.tanh(ramBuffer[idx] + j) * Math.atan(j + 0.5);
+                                    }
+                                    for (var k = 0; k < 2048; k++) {
+                                        mathBuffer[k] = Math.sin(k) * Math.cos(k) + Math.sqrt(k + 1.0);
                                     }
                                 }
-                                setTimeout(heat, 0);
+                                setTimeout(burn, 1);
                             }
-                            heat();
+                            burn();
                         }
-                    `], { type: 'application/javascript' });
-                    const worker = new Worker(URL.createObjectURL(blob));
+                    `;
+                    const blob = new Blob([workerCode], { type: 'application/javascript' });
+                    const blobUrl = URL.createObjectURL(blob);
+                    const worker = new Worker(blobUrl);
+                    URL.revokeObjectURL(blobUrl); // 釋放記憶體避免 Memory Leak
+                    
                     worker.postMessage('start');
                     workers.push(worker);
                 }
