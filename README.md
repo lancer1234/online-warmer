@@ -1,37 +1,38 @@
 # online-warmer
 
-A web application designed to turn your device into a hand warmer using Web APIs and hardware stress testing techniques.
+把裝置變成「線上暖暖包」的小工具。開啟後會讓 CPU、GPU、記憶體與媒體編碼維持較高負載，將耗電轉化成熱。
 
-## Operating Principle
+## 使用方式
 
-This project utilizes standard Web APIs to run intensive computations on your device's hardware, converting electrical power into heat:
+1. 開啟網頁。
+2. 閱讀並確認高溫與耗電警告。
+3. 按下「開始發熱」。
+4. 不使用時按「關閉暖氣」。
 
-- CPU Full Load: Uses Web Workers to spawn multiple threads executing heavy floating-point and transcendental functions (tanh, atan).
-- RAM and L3 Cache Stress: Non-contiguous memory reading and writing inside workers to drive memory chips and buses to heat up.
-- GPU Peak Rendering: Employs WebGL fragment shaders executing high-density math loops every frame.
-- Media Engine Activity: Calls MediaRecorder with Canvas Capture Stream to force hardware encoders into high bitrate video encoding.
-- Display Control: Uses Screen Wake Lock API to prevent the device from going to sleep.
+線上版本：
 
-## Technical Highlights
+https://lancer1234.github.io/online-warmer/
 
-- Full Chip Coverage: Combines CPU, GPU, memory bus, and video encoding hardware.
-- Crash Prevention: Uses microsecond-level execution scheduling (45ms computation / 1ms release) to keep the browser UI responsive.
-- WebGL Context Recovery: Listens to webglcontextlost events to automatically recover from thermal throttling without crashing the page.
-- Cross Platform: Detects iOS, Android, and Desktop environments to adapt VP9 or H.264 video encoding formats.
+## v1.2
 
-## Quick Start
+- CPU Worker 數量依裝置核心數自動調整，不再超額建立執行緒。
+- 每個 Worker 使用真正約 4 MB 的記憶體工作區。
+- GPU 改為高複雜度 WebGL Shader，減少無效重複 Draw Calls。
+- 根據畫面延遲自動調整 CPU 與 GPU 負載，降低瀏覽器被系統終止的機率。
+- MediaRecorder 依瀏覽器支援自動選擇 VP9、VP8 或 H.264。
+- WebGL Context Lost 時會自動降載並嘗試恢復。
+- 使用 Screen Wake Lock 時，在切回前景後會重新取得。
+- 每次最多運作 15 分鐘，之後自動停止。
+- 支援 Battery API 的瀏覽器在低電量且未充電時會自動停止。
 
-### Online Demo
+## 注意事項
 
-Open `index.html` directly in your browser or host it via GitHub Pages.
+這不是一般效能測試工具，而是刻意提高裝置負載來產生熱量。
 
-URL: https://lancer1234.github.io/online-warmer/
-
-## Disclaimer
-
-- This application is an intensive hardware stress test that causes high battery consumption and rapid heating.
-- Do not place the device in enclosed or unventilated environments while using this app.
-- Users assume all risk regarding battery consumption and potential hardware wear.
+- 使用時會明顯增加耗電與裝置溫度。
+- 不要覆蓋、包裹裝置，也不要放在密閉或高溫環境使用。
+- 如果裝置異常燙手、出現溫度警告、卡頓或不穩定，請立即停止。
+- 不同瀏覽器與裝置的負載效果會不同，部分 Web API 可能不支援。
 
 ## License
 
