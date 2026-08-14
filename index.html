@@ -2,52 +2,119 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>暖暖包 v1.1a</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#050505">
+    <title>暖暖包 v1.2</title>
     <style>
-        * { box-sizing: border-box; transition: background-color 1s ease; }
+        * { box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; }
         body {
-            margin: 0; padding: 0; height: 100vh;
-            background-color: #050505; color: #e0e0e0;
+            margin: 0;
+            padding: 0;
+            min-height: 100dvh;
+            background-color: #050505;
+            color: #e0e0e0;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            display: flex; flex-direction: column;
-            justify-content: center; align-items: center;
-            overflow: hidden; position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+            transition: background-color 1s ease;
+            -webkit-user-select: none;
+            user-select: none;
         }
+
         body.heating { background-color: #2b0505; }
 
         #gpuCanvas {
-            position: absolute; top: 0; left: 0;
-            width: 100%; height: 100%;
-            z-index: -1; opacity: 0.15; pointer-events: none;
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            opacity: 0.16;
+            pointer-events: none;
         }
 
-        .container { position: relative; z-index: 10; text-align: center; }
-        h1 { font-size: 1.5rem; font-weight: 300; letter-spacing: 4px; margin-bottom: 40px; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }
-        .heat-btn { background: rgba(0,0,0,0.6); border: 1px solid #444; color: #aaa; padding: 12px 30px; font-size: 0.9rem; letter-spacing: 2px; cursor: pointer; backdrop-filter: blur(5px); }
+        .container {
+            position: relative;
+            z-index: 10;
+            text-align: center;
+            padding: 24px;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 300;
+            letter-spacing: 4px;
+            margin: 0 0 40px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+
+        .heat-btn {
+            appearance: none;
+            -webkit-appearance: none;
+            background: rgba(0,0,0,0.6);
+            border: 1px solid #444;
+            color: #aaa;
+            padding: 12px 30px;
+            min-width: 150px;
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+            cursor: pointer;
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            transition: border-color .25s ease, color .25s ease, transform .15s ease;
+            touch-action: manipulation;
+        }
+
         .heat-btn:hover { border-color: #888; color: #fff; }
-        .heating .heat-btn { border-color: #ff4d4d; color: #ff4d4d; font-weight: bold; }
+        .heat-btn:active { transform: scale(0.98); }
+        .heating .heat-btn { border-color: #ff4d4d; color: #ff4d4d; font-weight: 600; }
+
+        .substatus {
+            min-height: 18px;
+            margin-top: 16px;
+            color: #777;
+            font-size: 0.72rem;
+            letter-spacing: 1px;
+        }
 
         .modal-overlay {
-            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
             background: rgba(0, 0, 0, 0.98);
-            display: flex; justify-content: center; align-items: center;
-            z-index: 9999; opacity: 1; visibility: visible; transition: all 0.5s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            opacity: 1;
+            visibility: visible;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+            padding: 20px;
         }
+
         .modal-overlay.hide { opacity: 0; visibility: hidden; pointer-events: none; }
         .modal-content { max-width: 400px; padding: 40px; border: 1px solid #333; text-align: center; background-color: #0c0c0c; }
         .modal-content h2 { font-size: 1.2rem; color: #ff4d4d; margin-top: 0; letter-spacing: 2px; }
         .modal-content p { font-size: 0.8rem; color: #aaa; line-height: 1.8; text-align: justify; margin: 25px 0; }
-        .modal-btn { background: #ff4d4d; color: white; border: none; padding: 10px 25px; font-size: 0.85rem; cursor: pointer; letter-spacing: 1px; }
+        .modal-btn { background: #ff4d4d; color: white; border: none; padding: 10px 25px; font-size: 0.85rem; cursor: pointer; letter-spacing: 1px; touch-action: manipulation; }
+
+        @media (prefers-reduced-motion: reduce) {
+            * { transition: none !important; }
+        }
     </style>
 </head>
 <body>
-
     <div class="modal-overlay" id="warningModal">
         <div class="modal-content">
             <h2>高溫與耗電警告</h2>
-            <p>本網頁為「線上暖暖包」。確認進入後，系統將強制您的硬體進入發熱模式。<br><br>這將導致劇烈耗電並影響電池壽命。若您同意自行承擔風險，請點擊下方確認進入。</p>
-            <button class="modal-btn" onclick="acceptWarning()">我已知曉風險，進入</button>
+            <p>本網頁為「線上暖暖包」。確認進入後，系統會讓裝置進入高負載發熱模式。<br><br>這會明顯增加耗電與裝置溫度，並可能影響電池壽命。請勿覆蓋、包裹裝置或在高溫環境中使用。若裝置出現異常燙手、警告或不穩定，請立即停止。</p>
+            <button class="modal-btn" id="acceptBtn">我已知曉風險，進入</button>
         </div>
     </div>
 
@@ -55,230 +122,480 @@
 
     <div class="container">
         <h1 id="status">手很冰嗎？</h1>
-        <button class="heat-btn" id="toggleBtn" onclick="toggleHeat()">開始發熱</button>
+        <button class="heat-btn" id="toggleBtn">開始發熱</button>
+        <div class="substatus" id="substatus"></div>
     </div>
 
     <script>
+        'use strict';
+
+        const MAX_SESSION_MS = 15 * 60 * 1000;
+        const WORKER_MEMORY_BYTES = 4 * 1024 * 1024;
+        const MIN_GPU_DRAWS = 12;
+        const MAX_GPU_DRAWS = 72;
+
         let isHeating = false;
-        const workers = [];
+        let workers = [];
+        let workerBlobUrl = null;
+        let workerDuty = 0.88;
+
+        let gl = null;
+        let program = null;
+        let buffer = null;
         let gpuIsRunning = false;
+        let gpuDrawsPerFrame = 28;
+        let gpuFrameHandle = 0;
+        let uResolution = null;
+        let uTime = null;
+        let uIntensity = null;
+
         let wakeLock = null;
         let mediaRecorder = null;
-        let drawCallsPerFrame = 400; // 調整為平衡值，防止 GPU TDR 崩潰
+        let mediaStream = null;
+        let stopTimer = null;
+        let timerTicker = null;
+        let performanceTicker = null;
+        let battery = null;
+        let heatStartedAt = 0;
 
-        function acceptWarning() {
+        let frameSamples = [];
+        let lastFrameTime = performance.now();
+
+        const canvas = document.getElementById('gpuCanvas');
+        const body = document.body;
+        const btn = document.getElementById('toggleBtn');
+        const statusEl = document.getElementById('status');
+        const substatusEl = document.getElementById('substatus');
+
+        document.getElementById('acceptBtn').addEventListener('click', () => {
             document.getElementById('warningModal').classList.add('hide');
-        }
+        });
+        btn.addEventListener('click', toggleHeat);
 
-        // 1. Wake Lock 重新取得機制 (視窗切換不中斷)
         async function requestWakeLock() {
+            if (!('wakeLock' in navigator) || !isHeating) return;
             try {
-                if ('wakeLock' in navigator) {
-                    wakeLock = await navigator.wakeLock.request('screen');
-                }
-            } catch (err) {}
+                if (wakeLock && !wakeLock.released) return;
+                wakeLock = await navigator.wakeLock.request('screen');
+                wakeLock.addEventListener('release', () => { wakeLock = null; });
+            } catch (_) {}
         }
 
-        document.addEventListener('visibilitychange', async () => {
-            if (wakeLock !== null && document.visibilityState === 'visible' && isHeating) {
-                await requestWakeLock();
-            }
+        async function releaseWakeLock() {
+            try {
+                if (wakeLock && !wakeLock.released) await wakeLock.release();
+            } catch (_) {}
+            wakeLock = null;
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && isHeating) requestWakeLock();
         });
 
-        // 2. WebGL 與 GPU 渲染最佳化
-        const vsSource = `attribute vec4 aPosition; void main() { gl_Position = aPosition; }`;
-        const fsSource = `
-            precision mediump float;
-            uniform vec2 uResolution;
-            uniform float uTime;
+        const vsSource = `
+            attribute vec2 aPosition;
             void main() {
-                vec2 uv = gl_FragCoord.xy / uResolution.xy;
-                float c = 0.0;
-                for(float i = 0.0; i < 400.0; i++) {
-                    uv = fract(uv * 1.5 + vec2(sin(uTime + uv.y * 2.0), cos(uTime + uv.x * 2.0)));
-                    c += sin(uv.x + uv.y);
-                }
-                gl_FragColor = vec4(vec3(sin(c) * 0.5 + 0.5, 0.0, 0.0), 1.0);
+                gl_Position = vec4(aPosition, 0.0, 1.0);
             }
         `;
 
-        let gl, program, buffer;
-        
-        function initGL() {
-            const canvas = document.getElementById('gpuCanvas');
-            gl = canvas.getContext('webgl', { powerPreference: "high-performance", antialias: false }) || 
-                 canvas.getContext('experimental-webgl', { powerPreference: "high-performance" });
-            
-            if (!gl) return;
+        const fsSource = `
+            precision highp float;
+            uniform vec2 uResolution;
+            uniform float uTime;
+            uniform float uIntensity;
 
-            // 防止 WebGL Context Lost 導致崩潰，自動修復
-            canvas.addEventListener('webglcontextlost', (e) => {
-                e.preventDefault();
-                gpuIsRunning = false;
-            }, false);
+            void main() {
+                vec2 p = (gl_FragCoord.xy * 2.0 - uResolution.xy) / max(uResolution.y, 1.0);
+                float acc = 0.0;
+                vec2 z = p;
 
-            canvas.addEventListener('webglcontextrestored', () => {
-                initGL();
-                if (isHeating) {
-                    gpuIsRunning = true;
-                    runGpuStressTest();
+                for (int i = 0; i < 180; i++) {
+                    float fi = float(i) + 1.0;
+                    z = abs(z) / clamp(dot(z, z), 0.08, 4.0) - vec2(0.76, 0.64);
+                    z += 0.025 * vec2(
+                        sin(fi * 0.071 + uTime * 0.9),
+                        cos(fi * 0.063 - uTime * 0.7)
+                    );
+                    float wave = sin(z.x * 9.0 + fi * 0.11) * cos(z.y * 8.0 - fi * 0.13);
+                    acc += sqrt(abs(wave) + 0.001) * 0.0065 * uIntensity;
                 }
-            }, false);
 
-            const vs = gl.createShader(gl.VERTEX_SHADER);
-            gl.shaderSource(vs, vsSource); gl.compileShader(vs);
-            const fs = gl.createShader(gl.FRAGMENT_SHADER);
-            gl.shaderSource(fs, fsSource); gl.compileShader(fs);
-            
+                float glow = 0.5 + 0.5 * sin(acc * 8.0 + uTime);
+                gl_FragColor = vec4(glow, glow * 0.045, glow * 0.03, 1.0);
+            }
+        `;
+
+        function compileShader(type, source) {
+            const shader = gl.createShader(type);
+            gl.shaderSource(shader, source);
+            gl.compileShader(shader);
+            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+                console.warn(gl.getShaderInfoLog(shader));
+                gl.deleteShader(shader);
+                return null;
+            }
+            return shader;
+        }
+
+        function initGL() {
+            gl = canvas.getContext('webgl', {
+                powerPreference: 'high-performance',
+                antialias: false,
+                alpha: false,
+                depth: false,
+                stencil: false,
+                preserveDrawingBuffer: false
+            }) || canvas.getContext('experimental-webgl');
+
+            if (!gl) return false;
+
+            canvas.addEventListener('webglcontextlost', onContextLost, false);
+            canvas.addEventListener('webglcontextrestored', onContextRestored, false);
+
+            const vs = compileShader(gl.VERTEX_SHADER, vsSource);
+            const fs = compileShader(gl.FRAGMENT_SHADER, fsSource);
+            if (!vs || !fs) return false;
+
             program = gl.createProgram();
-            gl.attachShader(program, vs); gl.attachShader(program, fs);
-            gl.linkProgram(program); gl.useProgram(program);
+            gl.attachShader(program, vs);
+            gl.attachShader(program, fs);
+            gl.linkProgram(program);
 
-            const vertices = new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]);
+            if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+                console.warn(gl.getProgramInfoLog(program));
+                return false;
+            }
+
+            gl.useProgram(program);
+            gl.deleteShader(vs);
+            gl.deleteShader(fs);
+
             buffer = gl.createBuffer();
             gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-            gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
-            
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+                -1, -1,  1, -1, -1,  1,
+                -1,  1,  1, -1,  1,  1
+            ]), gl.STATIC_DRAW);
+
             const aPosition = gl.getAttribLocation(program, 'aPosition');
             gl.enableVertexAttribArray(aPosition);
             gl.vertexAttribPointer(aPosition, 2, gl.FLOAT, false, 0, 0);
 
+            uResolution = gl.getUniformLocation(program, 'uResolution');
+            uTime = gl.getUniformLocation(program, 'uTime');
+            uIntensity = gl.getUniformLocation(program, 'uIntensity');
+
             resizeCanvas();
+            return true;
+        }
+
+        function onContextLost(event) {
+            event.preventDefault();
+            gpuIsRunning = false;
+            cancelAnimationFrame(gpuFrameHandle);
+            reduceLoad(true);
+        }
+
+        function onContextRestored() {
+            gl = null;
+            program = null;
+            if (isHeating && initGL()) {
+                gpuIsRunning = true;
+                runGpuStressTest();
+            }
         }
 
         function resizeCanvas() {
             if (!gl) return;
-            const canvas = gl.canvas;
-            if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) {
-                canvas.width = canvas.clientWidth;
-                canvas.height = canvas.clientHeight;
-                gl.viewport(0, 0, canvas.width, canvas.height);
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+            const height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+            if (canvas.width !== width || canvas.height !== height) {
+                canvas.width = width;
+                canvas.height = height;
+                gl.viewport(0, 0, width, height);
             }
         }
-
         window.addEventListener('resize', resizeCanvas);
 
-        function runGpuStressTest() {
-            if (!gpuIsRunning || !gl) return;
+        function runGpuStressTest(now = performance.now()) {
+            if (!gpuIsRunning || !gl || !program || !isHeating) return;
 
-            gl.uniform2f(gl.getUniformLocation(program, 'uResolution'), gl.canvas.width, gl.canvas.height);
-            gl.uniform1f(gl.getUniformLocation(program, 'uTime'), performance.now() / 1000);
+            resizeCanvas();
+            gl.useProgram(program);
+            gl.uniform2f(uResolution, gl.canvas.width, gl.canvas.height);
+            gl.uniform1f(uTime, now / 1000);
+            gl.uniform1f(uIntensity, 0.85 + (gpuDrawsPerFrame / MAX_GPU_DRAWS) * 0.35);
 
-            for(let i = 0; i < drawCallsPerFrame; i++) {
+            for (let i = 0; i < gpuDrawsPerFrame; i++) {
                 gl.drawArrays(gl.TRIANGLES, 0, 6);
             }
 
-            requestAnimationFrame(runGpuStressTest);
+            const delta = now - lastFrameTime;
+            lastFrameTime = now;
+            if (delta > 0 && delta < 1000) {
+                frameSamples.push(delta);
+                if (frameSamples.length > 90) frameSamples.shift();
+            }
+
+            gpuFrameHandle = requestAnimationFrame(runGpuStressTest);
         }
 
-        // 3. 多平台相容 MediaRecorder 媒體編碼晶片發熱
-        function startVideoBurner() {
-            const canvas = document.getElementById('gpuCanvas');
-            const stream = canvas.captureStream(60); 
-            
-            const supportedTypes = [
-                'video/webm;codecs=vp9',
-                'video/webm;codecs=vp8',
-                'video/mp4;codecs=avc1',
-                'video/mp4'
-            ];
+        function createWorkerSource() {
+            return `
+                let running = false;
+                let duty = 0.88;
+                const memoryBytes = ${WORKER_MEMORY_BYTES};
+                const elementCount = Math.floor(memoryBytes / Float64Array.BYTES_PER_ELEMENT);
+                const ram = new Float64Array(elementCount);
+                const math = new Float64Array(4096);
+                let cursor = 1;
 
-            const selectedType = supportedTypes.find(type => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(type)) || '';
+                function burnSlice() {
+                    if (!running) return;
+                    const cycleMs = 100;
+                    const workMs = Math.max(35, Math.min(97, cycleMs * duty));
+                    const start = performance.now();
+
+                    while (performance.now() - start < workMs) {
+                        for (let j = 0; j < 8192; j++) {
+                            cursor = (cursor * 1664525 + 1013904223) >>> 0;
+                            const idx = cursor % elementCount;
+                            const v = ram[idx] + (j + 1) * 0.000001;
+                            ram[idx] = Math.tanh(v) * Math.atan(v + 1.00001) + Math.sqrt((idx & 2047) + 1);
+                        }
+                        for (let k = 0; k < math.length; k++) {
+                            const x = math[k] + k + cursor * 1e-9;
+                            math[k] = Math.sin(x) * Math.cos(x * 0.73) + Math.sqrt((k & 1023) + 1.0);
+                        }
+                    }
+
+                    const restMs = Math.max(1, cycleMs - workMs);
+                    setTimeout(burnSlice, restMs);
+                }
+
+                onmessage = (event) => {
+                    if (event.data && event.data.type === 'start') {
+                        duty = event.data.duty || duty;
+                        if (!running) {
+                            running = true;
+                            burnSlice();
+                        }
+                    } else if (event.data && event.data.type === 'duty') {
+                        duty = Math.max(0.55, Math.min(0.97, event.data.value));
+                    } else if (event.data && event.data.type === 'stop') {
+                        running = false;
+                        close();
+                    }
+                };
+            `;
+        }
+
+        function startWorkers() {
+            stopWorkers();
+            const logicalCores = Math.max(2, navigator.hardwareConcurrency || 4);
+            const isLikelyMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+            const maxWorkers = isLikelyMobile ? 8 : 16;
+            const workerCount = Math.min(logicalCores, maxWorkers);
+
+            workerBlobUrl = URL.createObjectURL(new Blob([createWorkerSource()], { type: 'application/javascript' }));
+            for (let i = 0; i < workerCount; i++) {
+                const worker = new Worker(workerBlobUrl);
+                worker.postMessage({ type: 'start', duty: workerDuty });
+                workers.push(worker);
+            }
+        }
+
+        function setWorkerDuty(value) {
+            workerDuty = Math.max(0.58, Math.min(0.96, value));
+            workers.forEach(worker => worker.postMessage({ type: 'duty', value: workerDuty }));
+        }
+
+        function stopWorkers() {
+            workers.forEach(worker => {
+                try { worker.postMessage({ type: 'stop' }); } catch (_) {}
+                worker.terminate();
+            });
+            workers = [];
+            if (workerBlobUrl) {
+                URL.revokeObjectURL(workerBlobUrl);
+                workerBlobUrl = null;
+            }
+        }
+
+        function startVideoBurner() {
+            stopVideoBurner();
+            if (!canvas.captureStream || typeof MediaRecorder === 'undefined') return;
 
             try {
-                const options = { videoBitsPerSecond: 80000000 };
-                if (selectedType) options.mimeType = selectedType;
-                
-                mediaRecorder = new MediaRecorder(stream, options);
-                mediaRecorder.ondataavailable = () => {}; 
-                mediaRecorder.start(100); 
-            } catch(e) {
-                try {
-                    mediaRecorder = new MediaRecorder(stream, { videoBitsPerSecond: 30000000 });
-                    mediaRecorder.ondataavailable = () => {};
-                    mediaRecorder.start(100);
-                } catch(err) {}
+                mediaStream = canvas.captureStream(60);
+                const supportedTypes = [
+                    'video/webm;codecs=vp9',
+                    'video/webm;codecs=vp8',
+                    'video/mp4;codecs=avc1.42E01E',
+                    'video/mp4'
+                ];
+                const mimeType = supportedTypes.find(type => MediaRecorder.isTypeSupported(type));
+                const options = { videoBitsPerSecond: 40000000 };
+                if (mimeType) options.mimeType = mimeType;
+
+                mediaRecorder = new MediaRecorder(mediaStream, options);
+                mediaRecorder.ondataavailable = () => {};
+                mediaRecorder.onerror = () => stopVideoBurner();
+                mediaRecorder.start(500);
+            } catch (_) {
+                stopVideoBurner();
             }
         }
 
-        // 4. 切換發熱邏輯 (加入記憶體 L3 Cache 壓力測試與防分頁凍結機制)
+        function stopVideoBurner() {
+            try {
+                if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+            } catch (_) {}
+            mediaRecorder = null;
+
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+        }
+
+        function averageFrameMs() {
+            if (frameSamples.length < 20) return 16.7;
+            return frameSamples.reduce((sum, v) => sum + v, 0) / frameSamples.length;
+        }
+
+        function reduceLoad(emergency = false) {
+            gpuDrawsPerFrame = Math.max(MIN_GPU_DRAWS, gpuDrawsPerFrame - (emergency ? 12 : 6));
+            setWorkerDuty(workerDuty - (emergency ? 0.12 : 0.05));
+        }
+
+        function increaseLoad() {
+            gpuDrawsPerFrame = Math.min(MAX_GPU_DRAWS, gpuDrawsPerFrame + 4);
+            setWorkerDuty(workerDuty + 0.025);
+        }
+
+        function startAdaptiveController() {
+            clearInterval(performanceTicker);
+            performanceTicker = setInterval(() => {
+                if (!isHeating || document.visibilityState !== 'visible') return;
+                const avg = averageFrameMs();
+
+                if (avg > 42) {
+                    reduceLoad(true);
+                } else if (avg > 27) {
+                    reduceLoad(false);
+                } else if (avg < 20) {
+                    increaseLoad();
+                }
+
+                frameSamples = [];
+            }, 5000);
+        }
+
+        async function initBatteryProtection() {
+            if (!navigator.getBattery) return;
+            try {
+                battery = await navigator.getBattery();
+                const check = () => {
+                    if (isHeating && !battery.charging && battery.level <= 0.12) {
+                        stopHeating('電量過低，已自動停止');
+                    }
+                };
+                battery.addEventListener('levelchange', check);
+                battery.addEventListener('chargingchange', check);
+                check();
+            } catch (_) {}
+        }
+
+        function formatRemaining(ms) {
+            const total = Math.max(0, Math.ceil(ms / 1000));
+            const min = Math.floor(total / 60);
+            const sec = total % 60;
+            return `${min}:${String(sec).padStart(2, '0')}`;
+        }
+
+        function startSessionTimer() {
+            clearTimeout(stopTimer);
+            clearInterval(timerTicker);
+            heatStartedAt = Date.now();
+
+            stopTimer = setTimeout(() => {
+                stopHeating('15 分鐘已到，自動停止');
+            }, MAX_SESSION_MS);
+
+            timerTicker = setInterval(() => {
+                if (!isHeating) return;
+                const remaining = MAX_SESSION_MS - (Date.now() - heatStartedAt);
+                substatusEl.textContent = `自動停止 ${formatRemaining(remaining)}`;
+            }, 1000);
+
+            substatusEl.textContent = '自動停止 15:00';
+        }
+
+        async function startHeating() {
+            if (isHeating) return;
+            isHeating = true;
+            body.classList.add('heating');
+            btn.textContent = '關閉暖氣';
+            statusEl.textContent = '升溫中...';
+            workerDuty = 0.84;
+            gpuDrawsPerFrame = 24;
+            frameSamples = [];
+            lastFrameTime = performance.now();
+
+            await requestWakeLock();
+            startWorkers();
+
+            if (!gl && !initGL()) {
+                gl = null;
+            }
+            if (gl) {
+                gpuIsRunning = true;
+                runGpuStressTest();
+                setTimeout(() => { if (isHeating) startVideoBurner(); }, 800);
+            }
+
+            startAdaptiveController();
+            startSessionTimer();
+            initBatteryProtection();
+        }
+
+        function stopHeating(message = '') {
+            if (!isHeating) return;
+            isHeating = false;
+            body.classList.remove('heating');
+            btn.textContent = '開始發熱';
+            statusEl.textContent = '手很冰嗎？';
+
+            clearTimeout(stopTimer);
+            clearInterval(timerTicker);
+            clearInterval(performanceTicker);
+            stopTimer = null;
+            timerTicker = null;
+            performanceTicker = null;
+
+            gpuIsRunning = false;
+            cancelAnimationFrame(gpuFrameHandle);
+            stopWorkers();
+            stopVideoBurner();
+            releaseWakeLock();
+
+            substatusEl.textContent = message;
+            if (message) {
+                setTimeout(() => {
+                    if (!isHeating && substatusEl.textContent === message) substatusEl.textContent = '';
+                }, 5000);
+            }
+        }
+
         function toggleHeat() {
-            const body = document.body;
-            const btn = document.getElementById('toggleBtn');
-            const status = document.getElementById('status');
-
-            if (!isHeating) {
-                isHeating = true;
-                body.classList.add('heating');
-                btn.innerText = '關閉暖氣';
-                status.innerText = '全晶片超載升溫中...';
-
-                requestWakeLock();
-
-                const coreCount = Math.max(4, (navigator.hardwareConcurrency || 4) * 2);
-
-                for (let i = 0; i < coreCount; i++) { 
-                    const workerCode = `
-                        onmessage = function() {
-                            // 建立 2MB 緩衝區觸發 RAM / L3 Cache 交換熱能
-                            var memorySize = 2 * 1024 * 1024;
-                            var ramBuffer = new Float64Array(memorySize);
-                            var mathBuffer = new Float64Array(2048);
-
-                            function burn() {
-                                var startTime = performance.now();
-                                // 每次短暫高強度運算 45ms 並透過 setTimeout 釋放事件佇列，防止 UI 凍結崩潰
-                                while (performance.now() - startTime < 45) { 
-                                    for (var j = 0; j < 10000; j++) {
-                                        var idx = (j * 16381) % memorySize;
-                                        ramBuffer[idx] = Math.tanh(ramBuffer[idx] + j) * Math.atan(j + 0.5);
-                                    }
-                                    for (var k = 0; k < 2048; k++) {
-                                        mathBuffer[k] = Math.sin(k) * Math.cos(k) + Math.sqrt(k + 1.0);
-                                    }
-                                }
-                                setTimeout(burn, 1);
-                            }
-                            burn();
-                        }
-                    `;
-                    const blob = new Blob([workerCode], { type: 'application/javascript' });
-                    const blobUrl = URL.createObjectURL(blob);
-                    const worker = new Worker(blobUrl);
-                    URL.revokeObjectURL(blobUrl); // 釋放記憶體避免 Memory Leak
-                    
-                    worker.postMessage('start');
-                    workers.push(worker);
-                }
-
-                if (!gl) initGL();
-                if (gl) {
-                    gpuIsRunning = true;
-                    runGpuStressTest();
-                }
-
-                setTimeout(startVideoBurner, 500);
-
-            } else {
-                isHeating = false;
-                body.classList.remove('heating');
-                btn.innerText = '開始發熱';
-                status.innerText = '手很冰嗎？';
-
-                workers.forEach(w => w.terminate());
-                workers.length = 0;
-                gpuIsRunning = false;
-
-                if (mediaRecorder && mediaRecorder.state !== "inactive") {
-                    mediaRecorder.stop();
-                }
-
-                if (wakeLock !== null) {
-                    wakeLock.release();
-                    wakeLock = null;
-                }
-            }
+            if (isHeating) stopHeating();
+            else startHeating();
         }
+
+        window.addEventListener('pagehide', () => stopHeating());
     </script>
 </body>
 </html>
