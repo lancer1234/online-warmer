@@ -15,6 +15,7 @@ https://lancer1234.github.io/online-warmer/
 
 ## v1.2
 
+- 支援繁體中文、英文與日文介面，會依瀏覽器語言自動切換，並支援手動切換。
 - CPU Worker 數量依裝置核心數自動調整，不再超額建立執行緒。
 - 每個 Worker 使用真正約 4 MB 的記憶體工作區。
 - GPU 改為高複雜度 WebGL Shader，減少無效重複 Draw Calls。

@@ -14,7 +14,7 @@
             min-height: 100dvh;
             background-color: #050505;
             color: #e0e0e0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Hiragino Sans", "Yu Gothic", "Microsoft JhengHei", sans-serif;
             display: flex;
             flex-direction: column;
             justify-content: center;
@@ -104,16 +104,53 @@
         .modal-content p { font-size: 0.8rem; color: #aaa; line-height: 1.8; text-align: justify; margin: 25px 0; }
         .modal-btn { background: #ff4d4d; color: white; border: none; padding: 10px 25px; font-size: 0.85rem; cursor: pointer; letter-spacing: 1px; touch-action: manipulation; }
 
+        html[lang="en"] h1 { letter-spacing: 2px; }
+        html[lang="en"] .heat-btn { letter-spacing: 1.2px; }
+        html[lang="en"] .modal-content h2 { letter-spacing: 1px; }
+        html[lang="en"] .modal-content p { text-align: left; }
+
+        .lang-switcher {
+            position: fixed;
+            top: max(16px, env(safe-area-inset-top));
+            right: max(16px, env(safe-area-inset-right));
+            z-index: 10000;
+            display: flex;
+            gap: 4px;
+        }
+
+        .lang-btn {
+            appearance: none;
+            -webkit-appearance: none;
+            background: transparent;
+            border: 1px solid transparent;
+            color: #555;
+            padding: 4px 8px;
+            font-size: 0.72rem;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            transition: color 0.2s ease, border-color 0.2s ease;
+            touch-action: manipulation;
+        }
+
+        .lang-btn:hover { color: #aaa; }
+        .lang-btn.active { color: #ccc; border-color: #333; }
+
         @media (prefers-reduced-motion: reduce) {
             * { transition: none !important; }
         }
     </style>
 </head>
 <body>
+    <div class="lang-switcher" id="langSwitcher" role="group" aria-label="切換語言">
+        <button type="button" class="lang-btn" data-lang="zh-TW" aria-pressed="false">繁中</button>
+        <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+        <button type="button" class="lang-btn" data-lang="ja" aria-pressed="false">日本語</button>
+    </div>
+
     <div class="modal-overlay" id="warningModal">
         <div class="modal-content">
-            <h2>高溫與耗電警告</h2>
-            <p>本網頁為「線上暖暖包」。確認進入後，系統會讓裝置進入高負載發熱模式。<br><br>這會明顯增加耗電與裝置溫度，並可能影響電池壽命。請勿覆蓋、包裹裝置或在高溫環境中使用。若裝置出現異常燙手、警告或不穩定，請立即停止。</p>
+            <h2 id="warningTitle">高溫與耗電警告</h2>
+            <p><span id="warningP1">本網頁為「線上暖暖包」。確認進入後，系統會讓裝置進入高負載發熱模式。</span><br><br><span id="warningP2">這會明顯增加耗電與裝置溫度，並可能影響電池壽命。請勿覆蓋、包裹裝置或在高溫環境中使用。若裝置出現異常燙手、警告或不穩定，請立即停止。</span></p>
             <button class="modal-btn" id="acceptBtn">我已知曉風險，進入</button>
         </div>
     </div>
@@ -129,10 +166,66 @@
     <script>
         'use strict';
 
+        const TRANSLATIONS = {
+            'zh-TW': {
+                htmlLang: 'zh-TW',
+                title: '暖暖包 v1.2',
+                warningTitle: '高溫與耗電警告',
+                warningP1: '本網頁為「線上暖暖包」。確認進入後，系統會讓裝置進入高負載發熱模式。',
+                warningP2: '這會明顯增加耗電與裝置溫度，並可能影響電池壽命。請勿覆蓋、包裹裝置或在高溫環境中使用。若裝置出現異常燙手、警告或不穩定，請立即停止。',
+                acceptBtn: '我已知曉風險，進入',
+                idleStatus: '手很冰嗎？',
+                heatingStatus: '升溫中...',
+                startBtn: '開始發熱',
+                stopBtn: '關閉暖氣',
+                autoStop: (time) => `自動停止 ${time}`,
+                timeoutStop: '15 分鐘已到，自動停止',
+                lowBatteryStop: '電量過低，已自動停止',
+                langSwitchAria: '切換語言'
+            },
+            en: {
+                htmlLang: 'en',
+                title: 'Online Warmer v1.2',
+                warningTitle: 'Heat & Battery Warning',
+                warningP1: 'This page is an "Online Hand Warmer". After continuing, it puts your device into a high-load heating mode.',
+                warningP2: 'This will noticeably increase power consumption and device temperature, and may affect battery lifespan. Do not cover or wrap your device, or use it in high-temperature environments. Stop immediately if your device becomes unusually hot, shows a warning, or becomes unstable.',
+                acceptBtn: 'I Understand, Continue',
+                idleStatus: 'Cold hands?',
+                heatingStatus: 'Warming up...',
+                startBtn: 'Start Warming',
+                stopBtn: 'Stop Warming',
+                autoStop: (time) => `Auto-stop ${time}`,
+                timeoutStop: '15-minute limit reached. Stopped automatically.',
+                lowBatteryStop: 'Battery too low. Stopped automatically.',
+                langSwitchAria: 'Switch language'
+            },
+            ja: {
+                htmlLang: 'ja',
+                title: 'オンラインカイロ v1.2',
+                warningTitle: '発熱・バッテリー消費の警告',
+                warningP1: 'このページは「オンラインカイロ」です。続行後、端末を高負荷の発熱モードで動作させます。',
+                warningP2: 'バッテリー消費と端末温度が大幅に上昇し、バッテリー寿命に影響する可能性があります。端末を覆ったり包んだりせず、高温環境では使用しないでください。異常な発熱、警告表示、動作の不安定さが見られた場合は、ただちに停止してください。',
+                acceptBtn: 'リスクを理解して進む',
+                idleStatus: '手が冷たいですか？',
+                heatingStatus: '発熱中...',
+                startBtn: '発熱を開始',
+                stopBtn: '発熱を停止',
+                autoStop: (time) => `自動停止 ${time}`,
+                timeoutStop: '15分経過したため、自動停止しました',
+                lowBatteryStop: 'バッテリー残量が少ないため、自動停止しました',
+                langSwitchAria: '言語を切り替え'
+            }
+        };
+
         const MAX_SESSION_MS = 15 * 60 * 1000;
         const WORKER_MEMORY_BYTES = 4 * 1024 * 1024;
         const MIN_GPU_DRAWS = 12;
         const MAX_GPU_DRAWS = 72;
+
+        let currentLang = 'zh-TW';
+        let hasManualLangSelection = false;
+        let activeStopReasonKey = null;
+        let stopMessageTimer = null;
 
         let isHeating = false;
         let workers = [];
@@ -166,8 +259,92 @@
         const btn = document.getElementById('toggleBtn');
         const statusEl = document.getElementById('status');
         const substatusEl = document.getElementById('substatus');
+        const warningTitleEl = document.getElementById('warningTitle');
+        const warningP1El = document.getElementById('warningP1');
+        const warningP2El = document.getElementById('warningP2');
+        const acceptBtn = document.getElementById('acceptBtn');
+        const langSwitcherEl = document.getElementById('langSwitcher');
+        const langButtons = Array.from(langSwitcherEl.querySelectorAll('.lang-btn'));
 
-        document.getElementById('acceptBtn').addEventListener('click', () => {
+        function normalizeLang(tag) {
+            if (!tag || typeof tag !== 'string') return null;
+            const lower = tag.trim().toLowerCase();
+            if (lower.startsWith('zh')) return 'zh-TW';
+            if (lower.startsWith('ja')) return 'ja';
+            if (lower.startsWith('en')) return 'en';
+            return null;
+        }
+
+        function detectLanguage() {
+            const params = new URLSearchParams(window.location.search);
+            const queryLang = normalizeLang(params.get('lang'));
+            if (queryLang) return queryLang;
+
+            const candidates = Array.isArray(navigator.languages) && navigator.languages.length
+                ? navigator.languages
+                : [navigator.language || navigator.userLanguage || ''];
+
+            for (const lang of candidates) {
+                const matched = normalizeLang(lang);
+                if (matched) return matched;
+            }
+
+            return 'en';
+        }
+
+        function t() {
+            return TRANSLATIONS[currentLang] || TRANSLATIONS.en;
+        }
+
+        function updateSubstatus() {
+            const copy = t();
+            if (isHeating) {
+                const remaining = Math.max(0, MAX_SESSION_MS - (Date.now() - heatStartedAt));
+                substatusEl.textContent = copy.autoStop(formatRemaining(remaining));
+            } else if (activeStopReasonKey && copy[activeStopReasonKey]) {
+                substatusEl.textContent = copy[activeStopReasonKey];
+            } else {
+                substatusEl.textContent = '';
+            }
+        }
+
+        function applyLanguage(lang) {
+            currentLang = TRANSLATIONS[lang] ? lang : 'en';
+            const copy = t();
+
+            document.documentElement.lang = copy.htmlLang;
+            document.title = copy.title;
+            warningTitleEl.textContent = copy.warningTitle;
+            warningP1El.textContent = copy.warningP1;
+            warningP2El.textContent = copy.warningP2;
+            acceptBtn.textContent = copy.acceptBtn;
+            langSwitcherEl.setAttribute('aria-label', copy.langSwitchAria);
+
+            statusEl.textContent = isHeating ? copy.heatingStatus : copy.idleStatus;
+            btn.textContent = isHeating ? copy.stopBtn : copy.startBtn;
+            updateSubstatus();
+
+            langButtons.forEach((button) => {
+                const isActive = button.dataset.lang === currentLang;
+                button.classList.toggle('active', isActive);
+                button.setAttribute('aria-pressed', String(isActive));
+            });
+        }
+
+        langButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                hasManualLangSelection = true;
+                applyLanguage(button.dataset.lang);
+            });
+        });
+
+        window.addEventListener('languagechange', () => {
+            if (!hasManualLangSelection) {
+                applyLanguage(detectLanguage());
+            }
+        });
+
+        acceptBtn.addEventListener('click', () => {
             document.getElementById('warningModal').classList.add('hide');
         });
         btn.addEventListener('click', toggleHeat);
@@ -500,7 +677,7 @@
                 battery = await navigator.getBattery();
                 const check = () => {
                     if (isHeating && !battery.charging && battery.level <= 0.12) {
-                        stopHeating('電量過低，已自動停止');
+                        stopHeating('lowBatteryStop');
                     }
                 };
                 battery.addEventListener('levelchange', check);
@@ -522,24 +699,27 @@
             heatStartedAt = Date.now();
 
             stopTimer = setTimeout(() => {
-                stopHeating('15 分鐘已到，自動停止');
+                stopHeating('timeoutStop');
             }, MAX_SESSION_MS);
 
             timerTicker = setInterval(() => {
                 if (!isHeating) return;
-                const remaining = MAX_SESSION_MS - (Date.now() - heatStartedAt);
-                substatusEl.textContent = `自動停止 ${formatRemaining(remaining)}`;
+                updateSubstatus();
             }, 1000);
 
-            substatusEl.textContent = '自動停止 15:00';
+            substatusEl.textContent = t().autoStop('15:00');
         }
 
         async function startHeating() {
             if (isHeating) return;
+            const copy = t();
             isHeating = true;
+            activeStopReasonKey = null;
+            clearTimeout(stopMessageTimer);
+            stopMessageTimer = null;
             body.classList.add('heating');
-            btn.textContent = '關閉暖氣';
-            statusEl.textContent = '升溫中...';
+            btn.textContent = copy.stopBtn;
+            statusEl.textContent = copy.heatingStatus;
             workerDuty = 0.84;
             gpuDrawsPerFrame = 24;
             frameSamples = [];
@@ -562,19 +742,22 @@
             initBatteryProtection();
         }
 
-        function stopHeating(message = '') {
+        function stopHeating(reasonKey = null) {
             if (!isHeating) return;
+            const copy = t();
             isHeating = false;
             body.classList.remove('heating');
-            btn.textContent = '開始發熱';
-            statusEl.textContent = '手很冰嗎？';
+            btn.textContent = copy.startBtn;
+            statusEl.textContent = copy.idleStatus;
 
             clearTimeout(stopTimer);
             clearInterval(timerTicker);
             clearInterval(performanceTicker);
+            clearTimeout(stopMessageTimer);
             stopTimer = null;
             timerTicker = null;
             performanceTicker = null;
+            stopMessageTimer = null;
 
             gpuIsRunning = false;
             cancelAnimationFrame(gpuFrameHandle);
@@ -582,10 +765,14 @@
             stopVideoBurner();
             releaseWakeLock();
 
-            substatusEl.textContent = message;
-            if (message) {
-                setTimeout(() => {
-                    if (!isHeating && substatusEl.textContent === message) substatusEl.textContent = '';
+            activeStopReasonKey = reasonKey;
+            updateSubstatus();
+            if (reasonKey) {
+                stopMessageTimer = setTimeout(() => {
+                    if (!isHeating && activeStopReasonKey === reasonKey) {
+                        activeStopReasonKey = null;
+                        updateSubstatus();
+                    }
                 }, 5000);
             }
         }
@@ -594,6 +781,8 @@
             if (isHeating) stopHeating();
             else startHeating();
         }
+
+        applyLanguage(detectLanguage());
 
         window.addEventListener('pagehide', () => stopHeating());
     </script>
